@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Regenerate genuine OmniGraph 0.14 HTTP recordings from a fresh temporary
+ * Regenerate genuine OmniGraph HTTP contract 0.14 recordings from a fresh temporary
  * cluster. Existing stores are never opened or deleted. Use --serve to keep
  * the seeded fixture running for the demo/live tests without rewriting files.
  *
  * OMNIGRAPH_BIN and OMNIGRAPH_SERVER_BIN select separately installed binaries;
- * the CLI and server must both be exactly 0.14.0. No global installation or
+ * the CLI and server must both be exactly 0.15.0. No global installation or
  * production service is changed. See fixtures/omnigraph/README.md.
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -21,7 +21,7 @@ const FIXTURE_DIR = path.join(ROOT, 'fixtures', 'omnigraph');
 const RECORDED_DIR = path.join(FIXTURE_DIR, 'recorded');
 const CLI = process.env.OMNIGRAPH_BIN || 'omnigraph';
 const SERVER = process.env.OMNIGRAPH_SERVER_BIN || 'omnigraph-server';
-const VERSION = '0.14.0';
+const VERSION = '0.15.0';
 const CONTRACT = '0.14';
 const HEADER = 'Omnigraph-Http-Api';
 const GRAPH_ID = 'demo';
@@ -249,7 +249,7 @@ async function main() {
   }
   run(SERVER, ['--help']);
   await requireFreePort();
-  const cluster = mkdtempSync(path.join(tmpdir(), 'orbit-omnigraph-014-'));
+  const cluster = mkdtempSync(path.join(tmpdir(), 'orbit-omnigraph-'));
   const shutdown = new AbortController();
   const stop = () => shutdown.abort();
   process.once('SIGINT', stop);
@@ -258,7 +258,7 @@ async function main() {
   let serverClosed;
   let serverLog = '';
   try {
-    // Isolate the final 0.14 target configuration from any operator defaults or
+    // Isolate the fixture target configuration from any operator defaults or
     // credentials on the host. Loopback access is explicitly anonymous.
     const operatorHome = path.join(cluster, 'operator');
     mkdirSync(operatorHome);
@@ -334,7 +334,7 @@ async function main() {
       headBefore: newestCommitId(commits.body), headAfter: newestCommitId(after.body),
       rowCounts: Object.fromEntries(JSON.parse(snapshot.body).datasets.map((table) => [`${table.entity_kind}:${table.type_name}`, table.entity_count])),
       exportLineCount: lines.length, edgeLinesBeforeNodeLines: true,
-      notes: 'Verbatim OmniGraph 0.14.0 HTTP bodies from a fresh isolated local cluster. Identity is top-level id in export and @id in query node values; nullable data properties are omitted. The branch was quiescent during recording.',
+      notes: `Verbatim OmniGraph ${VERSION} HTTP bodies from a fresh isolated local cluster. Identity is top-level id in export and @id in query node values; nullable data properties are omitted. The branch was quiescent during recording.`,
     };
     mkdirSync(RECORDED_DIR, { recursive: true });
     const recordings = {
@@ -350,7 +350,7 @@ async function main() {
       console.log(`Recorded ${file} (${Buffer.byteLength(body)} bytes)`);
     }
     writeFileSync(path.join(FIXTURE_DIR, 'seed.ndjson'), seed);
-    console.log('OK: OmniGraph 0.14 fixtures regenerated');
+    console.log(`OK: OmniGraph ${VERSION} fixtures regenerated (HTTP contract ${CONTRACT})`);
   } finally {
     process.removeListener('SIGINT', stop);
     process.removeListener('SIGTERM', stop);

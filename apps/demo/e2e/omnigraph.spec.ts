@@ -1,5 +1,5 @@
 /**
- * Live OmniGraph 0.14 integration. The fixture script creates a fresh local
+ * Live OmniGraph integration. The fixture script creates a fresh local
  * cluster, seeds it through HTTP, and owns its server until teardown.
  * Optional locally; OMNIGRAPH_LIVE_REQUIRED=1 makes missing binaries fail CI.
  */
@@ -22,10 +22,6 @@ const CLI = process.env.OMNIGRAPH_BIN || 'omnigraph';
 const SERVER = process.env.OMNIGRAPH_SERVER_BIN || 'omnigraph-server';
 const BASE = 'http://127.0.0.1:8199';
 const REQUIRED = process.env.OMNIGRAPH_LIVE_REQUIRED === '1';
-const cliVersion = spawnSync(CLI, ['version'], { encoding: 'utf8' });
-const AVAILABLE = cliVersion.status === 0 && cliVersion.stdout.split('\n').includes('omnigraph 0.14.0') &&
-  spawnSync(SERVER, ['--help'], { stdio: 'ignore' }).status === 0;
-const SKIP_REASON = 'Set OMNIGRAPH_BIN and OMNIGRAPH_SERVER_BIN to the pinned 0.14.0 binaries; OMNIGRAPH_LIVE_REQUIRED=1 requires the live test.';
 const READY_DOT = '[data-testid="status-dot"][title="ready"]';
 const NODE_COUNT = '[data-testid="node-count"]';
 const EDGE_COUNT = '[data-testid="edge-count"]';
@@ -33,11 +29,17 @@ const TYPE_LABEL = /^(Actor|Decision|Trace|Signal|Artifact) · .+/;
 const fmt = (n: number): string => n.toLocaleString('en-US');
 
 interface RecordedManifest {
+  serverVersion: string;
   graphId: string;
   branch: string;
   rowCounts: Record<string, number>;
 }
 const manifest = JSON.parse(readFileSync(path.join(ROOT, 'fixtures/omnigraph/recorded/manifest.json'), 'utf8')) as RecordedManifest;
+const cliVersion = spawnSync(CLI, ['version'], { encoding: 'utf8' });
+const AVAILABLE = cliVersion.status === 0 && cliVersion.stdout.split(/\r?\n/).includes(`omnigraph ${manifest.serverVersion}`) &&
+  spawnSync(SERVER, ['--help'], { stdio: 'ignore' }).status === 0;
+const SKIP_REASON = `Set OMNIGRAPH_BIN and OMNIGRAPH_SERVER_BIN to the pinned ${manifest.serverVersion} binaries. OMNIGRAPH_LIVE_REQUIRED=1 requires the live test.`;
+
 function tableTotal(m: RecordedManifest, prefix: 'node:' | 'edge:'): number {
   return Object.entries(m.rowCounts).filter(([key]) => key.startsWith(prefix)).reduce((sum, [, count]) => sum + count, 0);
 }
@@ -82,7 +84,7 @@ test('live export and stored search share system identity while retaining user i
   const instance = createGraphInstance({ engine: () => new FakeEngine(), services: { search } });
   try {
     const loaded = await createOmnigraphSource({ client, graphId: 'demo' }).load(instance);
-    expect(loaded.serverVersion).toBe('0.14.0');
+    expect(loaded.serverVersion).toBe(manifest.serverVersion);
     expect(loaded.counts).toMatchObject({ nodes: 300, edges: 500 });
     expect(loaded.warnings).toEqual([]);
     const id = encodeSourceId('Signal', 'signal-001');

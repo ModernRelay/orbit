@@ -16,14 +16,14 @@ describe('recorded Omnigraph wire fixtures', () => {
     expect(recorded).toEqual({
       schema_source: demoPg,
       system_columns: { id: '__id', src: '__src', dst: '__dst' },
-      // 0.14 exposes the virtual engine catalogue separately. It must not
+      // The HTTP 0.14 contract exposes the virtual engine catalogue separately. It must not
       // be merged into the user graph schema consumed by Orbit's parser.
       catalogue_source: expect.stringContaining('node @Engine'),
     });
     expect(schemaBody).toBe(JSON.stringify(recorded));
   });
 
-  it('preserves physical identity and numeric user ids from actual 0.14 exports', () => {
+  it('preserves physical identity and numeric user ids from the 0.15.0 export', () => {
     const records = exportBody.trim().split('\n').map((line) => JSON.parse(line) as ExportRecord);
     for (const record of records) {
       expect(typeof record.id).toBe('string');

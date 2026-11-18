@@ -117,7 +117,7 @@ export interface OmnigraphLoadResult {
   /** `og.health().version` — the server build the load ran against. */
   serverVersion: string;
   /**
-   * Non-fatal observations: SDK/server major.minor mismatch, accepted
+   * Non-fatal observations: untested server release series, accepted
    * drift, big-int key attribute precision hazards, and skipped unknown
    * lines. Never hides a retry or accepted-drift decision. HTTP API contract
    * mismatches are fatal errors, not warnings.

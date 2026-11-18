@@ -37,7 +37,7 @@
  * message prefix.
  */
 
-import { OmnigraphError, SERVER_VERSION } from '@modernrelay/omnigraph';
+import { OmnigraphError } from '@modernrelay/omnigraph';
 import type { CallOptions, ExportInput, Omnigraph } from '@modernrelay/omnigraph';
 import { OrbitOperationError } from '@modernrelay/orbit-core';
 import type { GraphEdge, GraphNode, IngestBatch, IngestSession } from '@modernrelay/orbit-core';
@@ -53,6 +53,8 @@ import type {
 } from './types';
 
 const DEFAULT_BATCH_SIZE = 2000;
+/** Server release series verified with this adapter. Both speak HTTP 0.14. */
+const SUPPORTED_SERVER_SERIES = ['0.14', '0.15'];
 
 /**
  * Finite whole-export cap for the necessarily atomic replace session. A
@@ -509,8 +511,7 @@ export function createOmnigraphSource(options: OmnigraphSourceOptions): Omnigrap
   async function load(target: IngestTarget, signal?: AbortSignal): Promise<OmnigraphLoadResult> {
     const warnings: string[] = [];
 
-    // Surface build-version skew as a warning after the SDK verifies the
-    // HTTP API contract. Contract mismatches are hard failures.
+    // The SDK enforces the HTTP contract independently of the server build.
     let serverVersion: string;
     try {
       serverVersion = (await client.health(callOpts(signal))).version;
@@ -518,12 +519,10 @@ export function createOmnigraphSource(options: OmnigraphSourceOptions): Omnigrap
       throw mapError(err, signal);
     }
     const server = majorMinor(serverVersion);
-    const sdk = majorMinor(SERVER_VERSION);
-    if (server === null || server !== sdk) {
+    if (server === null || !SUPPORTED_SERVER_SERIES.includes(server)) {
       warnings.push(
-        `omnigraph: server version ${serverVersion} does not match the SDK-pinned server ` +
-          `version ${SERVER_VERSION} (major.minor differ) — SDK behavior is undefined ` +
-          `against this server`,
+        `omnigraph: server version ${serverVersion} is outside the adapter's tested release series ` +
+          `(${SUPPORTED_SERVER_SERIES.join(', ')})`,
       );
     }
 

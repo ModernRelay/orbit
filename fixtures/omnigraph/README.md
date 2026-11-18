@@ -1,9 +1,9 @@
-# OmniGraph 0.14 integration fixtures
+# OmniGraph 0.15 integration fixtures
 
-These are verbatim HTTP bodies recorded from the official **OmniGraph 0.14.0**
-server. Adapter tests replay them through the real TypeScript SDK. The live
-integration tests also start a fresh local server and exercise both the adapter
-and the demo's same-origin `/og` proxy.
+These are verbatim HTTP bodies recorded from the official **OmniGraph 0.15.0**
+server using HTTP contract **0.14**. Adapter tests replay them through TypeScript
+SDK **0.14.0**. Live integration tests start a fresh local server and exercise
+both the adapter and the demo's same-origin `/og` proxy.
 
 ## Contents
 
@@ -49,15 +49,14 @@ and the demo's same-origin `/og` proxy.
 
 ## Regenerate or serve locally
 
-Install the official 0.14.0 CLI and server in a separate directory. Release
-archives and their SHA256 files are available in the
-[0.14.0 release](https://github.com/ModernRelay/omnigraph/releases/tag/v0.14.0).
-The script checks the exact CLI and running server versions and fails if they
-are missing or incompatible.
+Use the official 0.15.0 CLI and server. The fixture script checks both versions.
+Download the archive and SHA256 checksum for your platform from the
+[OmniGraph 0.15.0 release](https://github.com/ModernRelay/omnigraph/releases/tag/v0.15.0).
 
 ```sh
-export OMNIGRAPH_BIN=/path/to/omnigraph-0.14.0/omnigraph
-export OMNIGRAPH_SERVER_BIN=/path/to/omnigraph-0.14.0/omnigraph-server
+# Optional if both binaries are already on PATH.
+export OMNIGRAPH_BIN=/path/to/omnigraph-0.15.0/omnigraph
+export OMNIGRAPH_SERVER_BIN=/path/to/omnigraph-0.15.0/omnigraph-server
 
 # Regenerate seed + recordings, then stop and remove the temporary cluster.
 node scripts/omnigraph-fixture.mjs
@@ -97,6 +96,6 @@ OMNIGRAPH_LIVE_REQUIRED=1 pnpm --filter orbit-demo exec playwright test e2e/omni
 
 The spec owns fixture startup and teardown. It checks real export/search identity,
 ordinary `id` data, nullable/date normalization, and browser loading through the
-demo proxy. The dedicated CI job downloads the checksum-verified 0.14.0 Linux
+demo proxy. The dedicated CI job downloads the checksum-verified 0.15.0 Linux
 release and requires both live tests; missing binaries fail that job. Other
 local/demo runs may skip this spec when the pinned binaries are unavailable.

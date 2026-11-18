@@ -2,7 +2,7 @@ packages:
   - packages/*
   - apps/*
 
-# Explicitly requested SDK release, verified against the matching 0.14 server.
+# The adapter uses the 0.14.0 SDK for OmniGraph HTTP contract 0.14.
 minimumReleaseAgeExclude:
   - '@modernrelay/omnigraph@0.14.0'
 

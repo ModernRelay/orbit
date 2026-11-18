@@ -250,7 +250,7 @@ describe('demo.pg fixture — committed golden file', () => {
 });
 
 describe('generateTypes — mapping edge cases', () => {
-  it('compiles normalized 0.14 attrs with user ids, nullable list elements, and property-free edges', () => {
+  it('compiles normalized attrs with user ids, nullable list elements, and property-free edges', () => {
     const source = 'node Datum { id: I64? times: [DateTime]? } edge Link: Datum -> Datum';
     const schema = parsePgSchema(source);
     const attrs = normalizeNode({

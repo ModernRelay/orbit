@@ -1,12 +1,11 @@
 # @modernrelay/orbit-omnigraph
 
-Optional Omnigraph data-source adapter for Orbit. Framework-agnostic:
-depends only on the framework-free ingestion/error surface of `@modernrelay/orbit-core`
-and the official TypeScript SDK `@modernrelay/omnigraph` (0.14.0) — never on React, and
-core never depends on it.
+This optional adapter connects Orbit's framework-independent ingestion API to
+OmniGraph through the official TypeScript SDK, `@modernrelay/omnigraph`.
 
-Requires Node.js 22+ for server/CLI use and the OmniGraph HTTP API contract `0.14`.
-Upgrade the server and SDK together: 0.13 servers are rejected before graph reads.
+Server and CLI use requires Node.js 22+. Orbit tests the TypeScript SDK 0.14.0
+against OmniGraph server 0.15.0. Both the 0.14 and 0.15 server series use HTTP
+contract `0.14`. The SDK checks that contract before reading graph data.
 
 ## The v1 rule
 
@@ -59,7 +58,7 @@ graph. Ids are namespaced through the codec, and export values are normalized as
 described below. Byte progress and budgets use re-serialized UTF-8 NDJSON size,
 including one line break per export row.
 
-OmniGraph 0.14 exports physical identity at the top level:
+The export carries physical identity in the top-level `id` field.
 
 ```json
 {"type":"Signal","id":"signal-001","data":{"id":42,"title":"Latency spike"}}
@@ -195,8 +194,9 @@ surface — failures rethrow as plain `Error`s with a stable `omnigraph:` messag
 Cancellation (`AbortSignal`) surfaces as an `AbortError`; the session is aborted and the
 graph left untouched. This includes cancellation during contract discovery and
 stored read-query invocation. Missing or mismatched HTTP contract headers fail closed
-before ingestion can commit. A build-version `major.minor` mismatch (`og.health()`
-vs the SDK's pinned `SERVER_VERSION`) warns only when the HTTP contract checks pass.
+before ingestion can commit. If a server passes the HTTP contract check but reports
+a build outside the supported 0.14 and 0.15 series, the adapter includes a version
+warning in the load result.
 
 ## Also in the box
 
