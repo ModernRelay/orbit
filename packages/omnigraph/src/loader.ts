@@ -53,8 +53,8 @@ import type {
 } from './types';
 
 const DEFAULT_BATCH_SIZE = 2000;
-/** Server release series verified with this adapter. Both speak HTTP 0.14. */
-const SUPPORTED_SERVER_SERIES = ['0.14', '0.15'];
+/** Exact server releases verified with the current SDK. HTTP remains 0.14. */
+const VERIFIED_SERVER_VERSIONS = ['0.14.0', '0.15.0', '0.17.1'];
 
 /**
  * Finite whole-export cap for the necessarily atomic replace session. A
@@ -135,12 +135,6 @@ function canonicalSourceRevision(ref: OmnigraphDataRef): string {
   ];
   if (ref.typeNames !== undefined) tuple.push(ref.typeNames);
   return `og:${hash64(JSON.stringify(tuple))}`;
-}
-
-/** `'0.8.1'` → `'0.8'`; null when unparseable. */
-function majorMinor(version: string): string | null {
-  const m = /^(\d+)\.(\d+)/.exec(version);
-  return m ? `${m[1]}.${m[2]}` : null;
 }
 
 /** CallOptions without an explicit-undefined signal (exactOptionalPropertyTypes). */
@@ -518,11 +512,10 @@ export function createOmnigraphSource(options: OmnigraphSourceOptions): Omnigrap
     } catch (err) {
       throw mapError(err, signal);
     }
-    const server = majorMinor(serverVersion);
-    if (server === null || !SUPPORTED_SERVER_SERIES.includes(server)) {
+    if (!VERIFIED_SERVER_VERSIONS.includes(serverVersion)) {
       warnings.push(
-        `omnigraph: server version ${serverVersion} is outside the adapter's tested release series ` +
-          `(${SUPPORTED_SERVER_SERIES.join(', ')})`,
+        `omnigraph: server version ${serverVersion} is outside the adapter's tested releases ` +
+          `(${VERIFIED_SERVER_VERSIONS.join(', ')})`,
       );
     }
 

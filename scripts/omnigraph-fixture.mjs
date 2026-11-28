@@ -5,10 +5,11 @@
  * the seeded fixture running for the demo/live tests without rewriting files.
  *
  * OMNIGRAPH_BIN and OMNIGRAPH_SERVER_BIN select separately installed binaries;
- * the CLI and server must both be exactly 0.15.0. No global installation or
+ * the CLI and server must both be exactly 0.17.1. No global installation or
  * production service is changed. See fixtures/omnigraph/README.md.
  */
 import { spawn, spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -21,7 +22,7 @@ const FIXTURE_DIR = path.join(ROOT, 'fixtures', 'omnigraph');
 const RECORDED_DIR = path.join(FIXTURE_DIR, 'recorded');
 const CLI = process.env.OMNIGRAPH_BIN || 'omnigraph';
 const SERVER = process.env.OMNIGRAPH_SERVER_BIN || 'omnigraph-server';
-const VERSION = '0.15.0';
+const VERSION = '0.17.1';
 const CONTRACT = '0.14';
 const HEADER = 'Omnigraph-Http-Api';
 const GRAPH_ID = 'demo';
@@ -30,6 +31,10 @@ const PORT = Number(process.env.OMNIGRAPH_FIXTURE_PORT || 8199);
 const BIND = `127.0.0.1:${PORT}`;
 const BASE = `http://${BIND}`;
 const SERVE = process.argv.includes('--serve');
+// Recording owns its credentials. Serving requires a caller-supplied reader
+// token so the demo proxy and tests can use the same ephemeral fixture.
+const TOKEN = process.env.OMNIGRAPH_FIXTURE_TOKEN || randomUUID();
+const LOAD_TOKEN = randomUUID();
 
 function run(cmd, args, env = process.env) {
   const result = spawnSync(cmd, args, { cwd: ROOT, env, encoding: 'utf8', timeout: 60000, maxBuffer: 16 * 1024 * 1024 });
@@ -41,7 +46,11 @@ function run(cmd, args, env = process.env) {
 async function request(route, init = {}) {
   const response = await fetch(`${BASE}${route}`, {
     ...init,
-    headers: { Accept: 'application/json, application/x-ndjson', [HEADER]: CONTRACT, ...init.headers },
+    headers: {
+      Accept: 'application/json, application/x-ndjson', [HEADER]: CONTRACT,
+      ...(route.startsWith('/graphs/') ? { Authorization: `Bearer ${TOKEN}` } : {}),
+      ...init.headers,
+    },
     signal: AbortSignal.timeout(10000),
   });
   if (response.headers.get(HEADER) !== CONTRACT) throw new Error(`${route}: missing ${HEADER}: ${CONTRACT}`);
@@ -243,11 +252,14 @@ function generateSeed() {
 async function main() {
   if (process.argv.slice(2).some((arg) => arg !== '--serve')) throw new Error('Usage: node scripts/omnigraph-fixture.mjs [--serve]');
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error('Invalid OMNIGRAPH_FIXTURE_PORT');
+  if (SERVE && !process.env.OMNIGRAPH_FIXTURE_TOKEN) throw new Error('Set OMNIGRAPH_FIXTURE_TOKEN for --serve and use the same token in the demo proxy or SDK client.');
   const version = JSON.parse(run(CLI, ['version', '--json']));
   if (version.version !== VERSION || version.http_contract !== CONTRACT || version.protocols?.target !== 2) {
     throw new Error(`Fixture regeneration requires OmniGraph ${VERSION}; set OMNIGRAPH_BIN and OMNIGRAPH_SERVER_BIN to the pinned release.`);
   }
-  run(SERVER, ['--help']);
+  if (!run(SERVER, ['--version']).split(/\r?\n/).includes(`omnigraph-server ${VERSION}`)) {
+    throw new Error(`Fixture regeneration requires omnigraph-server ${VERSION}.`);
+  }
   await requireFreePort();
   const cluster = mkdtempSync(path.join(tmpdir(), 'orbit-omnigraph-'));
   const shutdown = new AbortController();
@@ -259,31 +271,33 @@ async function main() {
   let serverLog = '';
   try {
     // Isolate the fixture target configuration from any operator defaults or
-    // credentials on the host. Loopback access is explicitly anonymous.
+    // credentials on the host. The reader's graph policy is applied explicitly;
+    // the current server denies token access to graphs without a policy.
     const operatorHome = path.join(cluster, 'operator');
     mkdirSync(operatorHome);
-    writeFileSync(path.join(operatorHome, 'config.yaml'), [
-      'version: 1', 'targets:', '  fixture:', '    kind: server',
-      `    endpoint: ${BASE}`, '    auth: { provider: anonymous }', '',
-    ].join('\n'));
-    const runCli = (args) => run(CLI, args, { ...process.env, OMNIGRAPH_HOME: operatorHome });
+    writeFileSync(path.join(operatorHome, 'config.yaml'), 'version: 1\ntargets: {}\n');
+    const env = {
+      ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('OMNIGRAPH_'))),
+      OMNIGRAPH_HOME: operatorHome,
+    };
+    const runCli = (args) => run(CLI, args, env);
     runCli(['config', 'validate']);
-    for (const file of ['cluster.yaml', 'demo.pg', 'queries.gq']) cpSync(path.join(FIXTURE_DIR, 'cluster', file), path.join(cluster, file));
+    for (const file of ['cluster.yaml', 'demo.pg', 'queries.gq', 'graph.policy.yaml']) cpSync(path.join(FIXTURE_DIR, 'cluster', file), path.join(cluster, file));
     console.log(`Preparing fresh OmniGraph ${VERSION} fixture in ${cluster}`);
     runCli(['cluster', 'validate', '--config', cluster, '--json']);
     runCli(['lint', '--schema', path.join(cluster, 'demo.pg'), '--query', path.join(cluster, 'queries.gq'), '--json']);
     runCli(['cluster', 'plan', '--target', cluster, '--config', cluster, '--json']);
     const applied = JSON.parse(runCli(['cluster', 'apply', '--target', cluster, '--config', cluster, '--as', 'fixture-bot', '--json']));
     if (applied.status !== 'complete') throw new Error('Fixture bootstrap did not finish');
-    // This uniquely-owned local root has no other readers/writers. The synchronous
-    // apply process has exited after durable completion, so no native I/O remains.
-    // Release only its observed exact retained lock before starting the server.
+    // This fixture's converged local apply releases its own admission lock.
+    // An unexpected retained lock is a failed bootstrap, not permission to unlock.
     const observed = JSON.parse(runCli(['cluster', 'observe', '--target', cluster, '--config', cluster, '--json']));
-    const lock = observed.state_observations?.lock_id;
-    if (typeof lock !== 'string') throw new Error('Expected the completed bootstrap writer lock');
-    runCli(['cluster', 'force-unlock', lock, '--target', cluster, '--json']);
+    if (observed.state_observations?.lock_id != null) throw new Error('Completed fixture bootstrap retained its admission lock');
 
-    server = spawn(SERVER, ['--cluster', cluster, '--unauthenticated', '--bind', BIND], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+    server = spawn(SERVER, ['--cluster', cluster, '--bind', BIND], {
+      cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...env, OMNIGRAPH_SERVER_BEARER_TOKENS_JSON: JSON.stringify({ 'fixture-bot': LOAD_TOKEN, 'fixture-reader': TOKEN }) },
+    });
     serverClosed = once(server, 'close');
     for (const output of [server.stdout, server.stderr]) output.on('data', (chunk) => { serverLog = (serverLog + chunk).slice(-16000); });
     const deadline = Date.now() + 20000;
@@ -298,9 +312,11 @@ async function main() {
     if (JSON.parse(health.body).version !== VERSION) throw new Error(`Expected server ${VERSION}, got ${health.body}`);
     const discovery = await request('/healthz', { method: 'HEAD' });
     const seed = generateSeed();
-    const seedPath = path.join(cluster, 'seed.ndjson');
-    writeFileSync(seedPath, seed);
-    const loaded = JSON.parse(runCli(['load', '--data', seedPath, '--mode', 'merge', '--target', 'fixture', '--graph', GRAPH_ID, '--json']));
+    // The CLI requires HTTPS for authenticated server targets. This isolated
+    // loopback fixture loads directly over HTTP with its private writer token.
+    const loaded = JSON.parse((await request(`/graphs/${GRAPH_ID}/load/ndjson?mode=merge`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-ndjson', Authorization: `Bearer ${LOAD_TOKEN}` }, body: seed,
+    })).body);
     const total = (tables) => (tables ?? []).reduce((sum, table) => sum + table.entities_loaded, 0);
     if (total(loaded.nodes) !== 300 || total(loaded.edges) !== 500) throw new Error(`Unexpected load counts: ${JSON.stringify(loaded)}`);
     console.log(`FIXTURE_READY ${BASE} · 300 nodes · 500 edges`);

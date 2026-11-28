@@ -23,7 +23,7 @@ describe('recorded Omnigraph wire fixtures', () => {
     expect(schemaBody).toBe(JSON.stringify(recorded));
   });
 
-  it('preserves physical identity and numeric user ids from the 0.15.0 export', () => {
+  it('preserves physical identity and numeric user ids from the 0.17.1 export', () => {
     const records = exportBody.trim().split('\n').map((line) => JSON.parse(line) as ExportRecord);
     for (const record of records) {
       expect(typeof record.id).toBe('string');

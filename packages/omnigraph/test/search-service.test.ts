@@ -201,7 +201,7 @@ describe('createOmnigraphSearchService — invocation', () => {
 // ---------------------------------------------------------------------------
 
 describe('row mapping', () => {
-  it('maps the recorded 0.15.0 stored query through the real SDK', async () => {
+  it('maps the recorded 0.17.1 stored query through the real SDK', async () => {
     const { service } = harness({
       'POST /graphs/demo/queries/search_signals': json(searchBody),
     }, { queryName: 'search_signals', params: (q) => ({ q }) });

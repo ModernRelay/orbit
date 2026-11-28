@@ -7,8 +7,8 @@
  * proxy forwards them to `http://127.0.0.1:8199` with the prefix stripped:
  * the same-origin BFF pattern. That gives the SDK client constructed here a
  * safe same-origin transport (the demo is the host app and supplies no token;
- * `OmnigraphOptions.token` is optional and the fixture server runs
- * `--unauthenticated`), which is exactly what the adapter's browser entry
+ * `OmnigraphOptions.token` is optional and the proxy adds the fixture's
+ * reader token server-side), which is exactly what the adapter's browser entry
  * accepts. Authenticated construction stays confined to
  * `@modernrelay/orbit-omnigraph/server`.
  *
@@ -338,10 +338,13 @@ export function OmnigraphPanel({ form, onFormChange, meter, result, error, onLoa
           {error}
           {CONNECTION_ERROR.test(error) && (
             <div style={S.ogHint}>
-              Start the local OmniGraph fixture with{' '}
+              Set a disposable{' '}
+              <code style={S.ogCode}>OMNIGRAPH_FIXTURE_TOKEN</code> and start{' '}
               <code style={S.ogCode}>
                 node scripts/omnigraph-fixture.mjs --serve
-              </code>. If the fixture binaries are outside PATH, set{' '}
+              </code>. Start the demo with{' '}
+              <code style={S.ogCode}>OMNIGRAPH_PROXY_TOKEN</code> set to the same
+              value. If the fixture binaries are outside PATH, set{' '}
               <code style={S.ogCode}>OMNIGRAPH_BIN</code> and{' '}
               <code style={S.ogCode}>OMNIGRAPH_SERVER_BIN</code> to their paths.
             </div>

@@ -1,11 +1,11 @@
 {
-  "recordedAt": "2026-11-18T15:37:34.105Z",
-  "serverVersion": "0.15.0",
+  "recordedAt": "2026-11-28T13:40:28.141Z",
+  "serverVersion": "0.17.1",
   "httpApiContract": "0.14",
   "graphId": "demo",
   "branch": "main",
-  "headBefore": "hb1.01M7QMWRDYC3Z7HKQEVGM5YG91.1.01M7QMWRDYC3Z7HKQEVGM5YG91",
-  "headAfter": "hb1.01M7QMWRDYC3Z7HKQEVGM5YG91.1.01M7QMWRDYC3Z7HKQEVGM5YG91",
+  "headBefore": "hb1.01M8H65HAATECQ23R02K9HES5K.1.01M8H65HAATECQ23R02K9HES5K",
+  "headAfter": "hb1.01M8H65HAATECQ23R02K9HES5K.1.01M8H65HAATECQ23R02K9HES5K",
   "rowCounts": {
     "edge:Correlates": 50,
     "edge:OwnedBy": 60,
@@ -21,5 +21,5 @@
   },
   "exportLineCount": 800,
   "edgeLinesBeforeNodeLines": true,
-  "notes": "Verbatim OmniGraph 0.15.0 HTTP bodies from a fresh isolated local cluster. Identity is top-level id in export and @id in query node values; nullable data properties are omitted. The branch was quiescent during recording."
+  "notes": "Verbatim OmniGraph 0.17.1 HTTP bodies from a fresh isolated local cluster. Identity is top-level id in export and @id in query node values; nullable data properties are omitted. The branch was quiescent during recording."
 }

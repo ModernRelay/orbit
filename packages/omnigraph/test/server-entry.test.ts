@@ -28,7 +28,7 @@ describe('createOmnigraphServerClient in the server-only entry', () => {
       return new Response(
         method === 'HEAD' ? null : JSON.stringify(url.endsWith('/schema')
           ? { schema_source: 'node Actor { slug: String @key }' }
-          : { status: 'ok', version: '0.15.0', internal_schema_version: 16 }),
+          : { status: 'ok', version: '0.17.1', internal_schema_version: 18 }),
         { status: 200, headers: { 'content-type': 'application/json', [HTTP_API_CONTRACT_HEADER]: HTTP_API_CONTRACT } },
       );
     };
@@ -41,7 +41,7 @@ describe('createOmnigraphServerClient in the server-only entry', () => {
 
     expect(client).toBeInstanceOf(Omnigraph);
     const health = await client.health();
-    expect(health.version).toBe('0.15.0');
+    expect(health.version).toBe('0.17.1');
     await client.graph('demo').schema.get();
     expect(seen).toEqual([
       { url: 'http://og.internal:8080/healthz', method: 'GET', auth: null, contract: '0.14' },
