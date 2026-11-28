@@ -776,8 +776,8 @@ describe('cancellation and error surface', () => {
   });
 });
 
-describe('server and SDK version mismatch surfacing', () => {
-  it.each([null, '0.12', '0.13'])('rejects a missing or incompatible discovery contract (%s) before export', async (contract) => {
+describe('server release and HTTP contract compatibility', () => {
+  it.each([null, '0.12', '0.13', '0.15'])('rejects a missing or incompatible discovery contract (%s) before export', async (contract) => {
     const { instance, source, calls } = harness(recordedRoutes({
       'HEAD /healthz': () => new Response(null, {
         headers: contract === null ? {} : { [HTTP_API_CONTRACT_HEADER]: contract },
@@ -815,28 +815,36 @@ describe('server and SDK version mismatch surfacing', () => {
     expect(instance.store.getState().revisions.model).toBe(0);
   });
 
-  it('the recorded fixture server and the SDK pin share major.minor — no warning', async () => {
-    // The fixture is regenerated with the same server generation the SDK
-    // pins (currently 0.14.x) — a mismatch here means the pin and the
-    // fixture drifted apart and one of them needs regenerating/bumping.
+  it('loads the recorded 0.17.1 server without a version warning', async () => {
     const { instance, source } = harness(recordedRoutes());
     const result = await source.load(instance);
+    expect(result.serverVersion).toBe('0.17.1');
     expect(result.warnings).toEqual([]);
   });
 
-  it('different build metadata warns when the HTTP contract still matches', async () => {
+  it.each(['0.14.0', '0.15.0'])('retains warning-free loading for qualified historical server %s', async (version) => {
+    const { instance, source } = harness(recordedRoutes({
+      'GET /healthz': json(JSON.stringify({ status: 'ok', version, internal_schema_version: 16 })),
+    }));
+    const result = await source.load(instance);
+    expect(result.serverVersion).toBe(version);
+    expect(result.warnings).toEqual([]);
+    expect(instance.store.getState().nodeCount).toBe(NODE_TOTAL);
+  });
+
+  it.each(['0.16.0', '0.17.0', '0.17.2', '0.18.0'])('warns for unverified server %s when the HTTP contract still matches', async (version) => {
     const { instance, source } = harness(
       recordedRoutes({
         'GET /healthz': json(
-          JSON.stringify({ status: 'ok', version: '0.15.0', internal_schema_version: 16 }),
+          JSON.stringify({ status: 'ok', version, internal_schema_version: 18 }),
         ),
       }),
     );
 
     const result = await source.load(instance);
 
-    expect(result.serverVersion).toBe('0.15.0');
-    expect(result.warnings.some((w) => w.includes('0.15.0') && w.includes('0.14.0'))).toBe(true);
+    expect(result.serverVersion).toBe(version);
+    expect(result.warnings).toEqual([expect.stringContaining(`server version ${version}`)]);
     expect(instance.store.getState().nodeCount).toBe(NODE_TOTAL); // load still succeeded
   });
 });

@@ -100,20 +100,22 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Install OmniGraph 0.14.0
+      - name: Install recorded OmniGraph release
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/omnigraph-0.14.0"
-          cd "$RUNNER_TEMP/omnigraph-0.14.0"
-          release_url=https://github.com/ModernRelay/omnigraph/releases/download/v0.14.0
+          version=$(node -p "require('./fixtures/omnigraph/recorded/manifest.json').serverVersion")
+          bin_dir="$RUNNER_TEMP/omnigraph-$version"
+          mkdir -p "$bin_dir"
+          cd "$bin_dir"
+          release_url="https://github.com/ModernRelay/omnigraph/releases/download/v$version"
           curl --fail --location --retry 3 "$release_url/omnigraph-linux-x86_64.tar.gz" -o omnigraph-linux-x86_64.tar.gz
           curl --fail --location --retry 3 "$release_url/omnigraph-linux-x86_64.sha256" -o omnigraph-linux-x86_64.sha256
           sha256sum --check omnigraph-linux-x86_64.sha256
           tar -xzf omnigraph-linux-x86_64.tar.gz
-          "$RUNNER_TEMP/omnigraph-0.14.0/omnigraph" version
+          "$bin_dir/omnigraph" version
           {
-            echo "OMNIGRAPH_BIN=$RUNNER_TEMP/omnigraph-0.14.0/omnigraph"
-            echo "OMNIGRAPH_SERVER_BIN=$RUNNER_TEMP/omnigraph-0.14.0/omnigraph-server"
+            echo "OMNIGRAPH_BIN=$bin_dir/omnigraph"
+            echo "OMNIGRAPH_SERVER_BIN=$bin_dir/omnigraph-server"
           } >> "$GITHUB_ENV"
       - name: Install Playwright Chromium
         timeout-minutes: 15

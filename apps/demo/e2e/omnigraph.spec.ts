@@ -1,5 +1,5 @@
 /**
- * Live OmniGraph 0.14 integration. The fixture script creates a fresh local
+ * Live OmniGraph integration. The fixture script creates a fresh local
  * cluster, seeds it through HTTP, and owns its server until teardown.
  * Optional locally; OMNIGRAPH_LIVE_REQUIRED=1 makes missing binaries fail CI.
  */
@@ -10,10 +10,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { Omnigraph } from '@modernrelay/omnigraph';
 import { createGraphInstance } from '@modernrelay/orbit-core';
 import { FakeEngine } from '@modernrelay/orbit-core/testing';
 import { createOmnigraphSearchService, createOmnigraphSource, encodeSourceId } from '@modernrelay/orbit-omnigraph';
+import { createOmnigraphServerClient } from '@modernrelay/orbit-omnigraph/server';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
@@ -22,10 +22,7 @@ const CLI = process.env.OMNIGRAPH_BIN || 'omnigraph';
 const SERVER = process.env.OMNIGRAPH_SERVER_BIN || 'omnigraph-server';
 const BASE = 'http://127.0.0.1:8199';
 const REQUIRED = process.env.OMNIGRAPH_LIVE_REQUIRED === '1';
-const cliVersion = spawnSync(CLI, ['version'], { encoding: 'utf8' });
-const AVAILABLE = cliVersion.status === 0 && cliVersion.stdout.split('\n').includes('omnigraph 0.14.0') &&
-  spawnSync(SERVER, ['--help'], { stdio: 'ignore' }).status === 0;
-const SKIP_REASON = 'Set OMNIGRAPH_BIN and OMNIGRAPH_SERVER_BIN to the pinned 0.14.0 binaries; OMNIGRAPH_LIVE_REQUIRED=1 requires the live test.';
+const TOKEN = process.env.OMNIGRAPH_FIXTURE_TOKEN;
 const READY_DOT = '[data-testid="status-dot"][title="ready"]';
 const NODE_COUNT = '[data-testid="node-count"]';
 const EDGE_COUNT = '[data-testid="edge-count"]';
@@ -33,11 +30,17 @@ const TYPE_LABEL = /^(Actor|Decision|Trace|Signal|Artifact) · .+/;
 const fmt = (n: number): string => n.toLocaleString('en-US');
 
 interface RecordedManifest {
+  serverVersion: string;
   graphId: string;
   branch: string;
   rowCounts: Record<string, number>;
 }
 const manifest = JSON.parse(readFileSync(path.join(ROOT, 'fixtures/omnigraph/recorded/manifest.json'), 'utf8')) as RecordedManifest;
+const cliVersion = spawnSync(CLI, ['version'], { encoding: 'utf8' });
+const AVAILABLE = cliVersion.status === 0 && cliVersion.stdout.split(/\r?\n/).includes(`omnigraph ${manifest.serverVersion}`) &&
+  spawnSync(SERVER, ['--help'], { stdio: 'ignore' }).status === 0;
+const SKIP_REASON = `Set OMNIGRAPH_BIN and OMNIGRAPH_SERVER_BIN to the pinned ${manifest.serverVersion} binaries. OMNIGRAPH_LIVE_REQUIRED=1 requires the live test.`;
+
 function tableTotal(m: RecordedManifest, prefix: 'node:' | 'edge:'): number {
   return Object.entries(m.rowCounts).filter(([key]) => key.startsWith(prefix)).reduce((sum, [, count]) => sum + count, 0);
 }
@@ -50,6 +53,7 @@ test.skip(!AVAILABLE && !REQUIRED, SKIP_REASON);
 test.beforeAll(async () => {
   test.setTimeout(60_000);
   if (!AVAILABLE) throw new Error(SKIP_REASON);
+  if (!TOKEN) throw new Error('Playwright config must provide the fixture reader token');
   fixture = spawn(process.execPath, [path.join(ROOT, 'scripts/omnigraph-fixture.mjs'), '--serve'], {
     cwd: ROOT, env: { ...process.env, OMNIGRAPH_FIXTURE_PORT: '8199' }, stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -74,7 +78,8 @@ test.afterAll(async () => {
 });
 
 test('live export and stored search share system identity while retaining user id data', async () => {
-  const client = new Omnigraph({ baseUrl: BASE });
+  if (!TOKEN) throw new Error('Missing fixture token');
+  const client = createOmnigraphServerClient({ baseUrl: BASE, token: TOKEN });
   const search = createOmnigraphSearchService({
     client, graphId: 'demo', queryName: 'search_signals', typeOf: { s: 'Signal' },
     labelColumn: 's.title', params: (q) => ({ q }),
@@ -82,7 +87,7 @@ test('live export and stored search share system identity while retaining user i
   const instance = createGraphInstance({ engine: () => new FakeEngine(), services: { search } });
   try {
     const loaded = await createOmnigraphSource({ client, graphId: 'demo' }).load(instance);
-    expect(loaded.serverVersion).toBe('0.14.0');
+    expect(loaded.serverVersion).toBe(manifest.serverVersion);
     expect(loaded.counts).toMatchObject({ nodes: 300, edges: 500 });
     expect(loaded.warnings).toEqual([]);
     const id = encodeSourceId('Signal', 'signal-001');
@@ -95,6 +100,18 @@ test('live export and stored search share system identity while retaining user i
     expect(hits[0]).toMatchObject({ id, label: 'Signal 1: search admission' });
     expect(instance.getNode(hits[0]!.id)).toBeDefined();
   } finally { instance.destroy(); }
+});
+
+test('live graph reads require credentials and an applied graph policy', async () => {
+  const anonymous = await fetch(`${BASE}/graphs/demo/schema`, {
+    headers: { 'Omnigraph-Http-Api': '0.14' },
+  });
+  expect(anonymous.status).toBe(401);
+  const denied = await fetch(`${BASE}/graphs/ungranted/schema`, {
+    headers: { 'Omnigraph-Http-Api': '0.14', Authorization: `Bearer ${TOKEN}` },
+  });
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).toMatchObject({ code: 'forbidden', disposition: { effects: 'none' } });
 });
 
 /** Sweep a grid around the viewport center until the status bar shows an
@@ -122,6 +139,12 @@ test('load from omnigraph → meter completes → counts match manifest → type
 }, testInfo) => {
   const nodeTotal = tableTotal(manifest, 'node:');
   const edgeTotal = tableTotal(manifest, 'edge:');
+  const browserGraphAuth: Array<string | undefined> = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/og/graphs/')) {
+      browserGraphAuth.push(request.headers().authorization);
+    }
+  });
 
   await page.goto('/');
   await page.waitForSelector(READY_DOT, { timeout: 60_000 });
@@ -153,6 +176,8 @@ test('load from omnigraph → meter completes → counts match manifest → type
   await expect(page.getByTestId('og-count-summary')).toHaveText(
     `${fmt(nodeTotal)} nodes · ${fmt(edgeTotal)} edges`,
   );
+  expect(browserGraphAuth.length).toBeGreaterThan(0);
+  expect(browserGraphAuth.every((auth) => auth === undefined)).toBe(true);
 
   // --- hover a node: the status bar shows a type-derived label ---
   await page.waitForSelector(READY_DOT, { timeout: 30_000 });

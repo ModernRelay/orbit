@@ -1,4 +1,9 @@
+import { randomUUID } from 'node:crypto';
+
 import { defineConfig } from '@playwright/test';
+
+// Shared by the fixture owner, worker and server-side proxy; never browser code.
+const fixtureToken = process.env.OMNIGRAPH_FIXTURE_TOKEN ??= randomUUID();
 
 /**
  * Selection-workbench interaction smoke suite.
@@ -38,10 +43,11 @@ export default defineConfig({
   },
   webServer: {
     command: 'pnpm exec vite --host 127.0.0.1 --port 5199 --strictPort',
+    env: { OMNIGRAPH_PROXY_TOKEN: fixtureToken, OMNIGRAPH_PROXY_TARGET: 'http://127.0.0.1:8199' },
     url: 'http://127.0.0.1:5199',
-    // CI must always exercise this checkout, never an unrelated process that
-    // happened to bind the demo port first.
-    reuseExistingServer: !process.env.CI,
+    // Own the proxy as well as the fixture: an existing dev server may hold a
+    // different token, even during optional local OmniGraph tests.
+    reuseExistingServer: false,
     timeout: 30_000,
   },
 });

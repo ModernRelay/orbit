@@ -1,12 +1,18 @@
 # @modernrelay/orbit-omnigraph
 
-Optional Omnigraph data-source adapter for Orbit. Framework-agnostic:
-depends only on the framework-free ingestion/error surface of `@modernrelay/orbit-core`
-and the official TypeScript SDK `@modernrelay/omnigraph` (0.14.0) — never on React, and
-core never depends on it.
+This optional adapter connects Orbit's framework-independent ingestion API to
+OmniGraph through the official TypeScript SDK, `@modernrelay/omnigraph`.
 
-Requires Node.js 22+ for server/CLI use and the OmniGraph HTTP API contract `0.14`.
-Upgrade the server and SDK together: 0.13 servers are rejected before graph reads.
+Server and CLI use requires Node.js 22+. Orbit tests the TypeScript SDK 0.17.1
+against OmniGraph server 0.17.1. The HTTP contract is still `0.14`; its number
+is independent of the SDK and server release. The SDK checks that contract
+before reading graph data. The live gate verifies authenticated export,
+stored-query search, graph policy and loading through the demo proxy.
+
+The same published SDK 0.17.1 was also checked through this adapter against
+official servers 0.14.0 and 0.15.0: export, stored-query search, stable source
+heads, identity and nullable/date normalization. Those historical checks do not
+cover the browser or run in the current CI gate, which uses server 0.17.1.
 
 ## The v1 rule
 
@@ -59,7 +65,7 @@ graph. Ids are namespaced through the codec, and export values are normalized as
 described below. Byte progress and budgets use re-serialized UTF-8 NDJSON size,
 including one line break per export row.
 
-OmniGraph 0.14 exports physical identity at the top level:
+The export carries physical identity in the top-level `id` field.
 
 ```json
 {"type":"Signal","id":"signal-001","data":{"id":42,"title":"Latency spike"}}
@@ -188,6 +194,15 @@ must preserve these methods and headers. Configure the server access policy to
 permit the adapter's schema, commit, export, and stored-query reads; supplying a
 static token alone does not grant every operation under the server's access policy.
 
+When upgrading a server from 0.15 or earlier, apply an explicit graph policy:
+since 0.16, a static token cannot read a graph without one. Grant `read`, `export`
+and `invoke_query` for this adapter's load and search paths. Valid credentials
+alone do not establish graph access: the live fixture verifies `403 forbidden`
+for a static token reading a graph without a policy. The authenticated local
+[fixture policy](../../fixtures/omnigraph/cluster/graph.policy.yaml) demonstrates
+these grants. Use HTTPS for remote authenticated endpoints; the fixture uses
+an isolated loopback server with disposable credentials.
+
 ## Error surface
 
 SDK typed errors (`NetworkError`, `ConflictError`, …) never cross this package's public
@@ -195,8 +210,10 @@ surface — failures rethrow as plain `Error`s with a stable `omnigraph:` messag
 Cancellation (`AbortSignal`) surfaces as an `AbortError`; the session is aborted and the
 graph left untouched. This includes cancellation during contract discovery and
 stored read-query invocation. Missing or mismatched HTTP contract headers fail closed
-before ingestion can commit. A build-version `major.minor` mismatch (`og.health()`
-vs the SDK's pinned `SERVER_VERSION`) warns only when the HTTP contract checks pass.
+before ingestion can commit. If a server passes the HTTP contract check but reports
+a build outside the exact verified releases 0.14.0, 0.15.0 and 0.17.1, the adapter
+includes a version warning in the load result and continues. These checks use
+SDK 0.17.1; passing the HTTP contract check alone does not qualify another build.
 
 ## Also in the box
 

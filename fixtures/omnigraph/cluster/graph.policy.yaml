@@ -1,0 +1,13 @@
+version: 1
+groups:
+  loaders: [fixture-bot]
+  readers: [fixture-reader]
+rules:
+  - id: seed-fixture
+    allow:
+      actors: { group: loaders }
+      actions: [read, change]
+  - id: read-fixture
+    allow:
+      actors: { group: readers }
+      actions: [read, export, invoke_query]

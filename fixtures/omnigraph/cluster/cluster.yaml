@@ -2,8 +2,8 @@
 # graph ("demo"). scripts/omnigraph-fixture.mjs copies this declaration into
 # a fresh temporary root, applies it, then serves that isolated cluster.
 #
-# Deliberately minimal: no embedding provider or Cedar policies;
-# the stored read query exercises search identity.
+# The reader can export and invoke stored queries only on demo. The empty
+# ungranted graph has no policy and exercises default-deny for a valid token.
 version: 1
 metadata:
   name: orbit-fixture
@@ -14,3 +14,9 @@ graphs:
   demo:
     schema: demo.pg
     queries: queries.gq
+  ungranted:
+    schema: demo.pg
+policies:
+  demo-access:
+    file: graph.policy.yaml
+    applies_to: [demo]

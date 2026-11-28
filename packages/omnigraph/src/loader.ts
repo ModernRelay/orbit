@@ -37,7 +37,7 @@
  * message prefix.
  */
 
-import { OmnigraphError, SERVER_VERSION } from '@modernrelay/omnigraph';
+import { OmnigraphError } from '@modernrelay/omnigraph';
 import type { CallOptions, ExportInput, Omnigraph } from '@modernrelay/omnigraph';
 import { OrbitOperationError } from '@modernrelay/orbit-core';
 import type { GraphEdge, GraphNode, IngestBatch, IngestSession } from '@modernrelay/orbit-core';
@@ -53,6 +53,8 @@ import type {
 } from './types';
 
 const DEFAULT_BATCH_SIZE = 2000;
+/** Exact server releases verified with the current SDK. HTTP remains 0.14. */
+const VERIFIED_SERVER_VERSIONS = ['0.14.0', '0.15.0', '0.17.1'];
 
 /**
  * Finite whole-export cap for the necessarily atomic replace session. A
@@ -133,12 +135,6 @@ function canonicalSourceRevision(ref: OmnigraphDataRef): string {
   ];
   if (ref.typeNames !== undefined) tuple.push(ref.typeNames);
   return `og:${hash64(JSON.stringify(tuple))}`;
-}
-
-/** `'0.8.1'` → `'0.8'`; null when unparseable. */
-function majorMinor(version: string): string | null {
-  const m = /^(\d+)\.(\d+)/.exec(version);
-  return m ? `${m[1]}.${m[2]}` : null;
 }
 
 /** CallOptions without an explicit-undefined signal (exactOptionalPropertyTypes). */
@@ -509,21 +505,17 @@ export function createOmnigraphSource(options: OmnigraphSourceOptions): Omnigrap
   async function load(target: IngestTarget, signal?: AbortSignal): Promise<OmnigraphLoadResult> {
     const warnings: string[] = [];
 
-    // Surface build-version skew as a warning after the SDK verifies the
-    // HTTP API contract. Contract mismatches are hard failures.
+    // The SDK enforces the HTTP contract independently of the server build.
     let serverVersion: string;
     try {
       serverVersion = (await client.health(callOpts(signal))).version;
     } catch (err) {
       throw mapError(err, signal);
     }
-    const server = majorMinor(serverVersion);
-    const sdk = majorMinor(SERVER_VERSION);
-    if (server === null || server !== sdk) {
+    if (!VERIFIED_SERVER_VERSIONS.includes(serverVersion)) {
       warnings.push(
-        `omnigraph: server version ${serverVersion} does not match the SDK-pinned server ` +
-          `version ${SERVER_VERSION} (major.minor differ) — SDK behavior is undefined ` +
-          `against this server`,
+        `omnigraph: server version ${serverVersion} is outside the adapter's tested releases ` +
+          `(${VERIFIED_SERVER_VERSIONS.join(', ')})`,
       );
     }
 

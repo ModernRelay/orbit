@@ -42,7 +42,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@modernrelay/omnigraph": "0.14.0",
+    "@modernrelay/omnigraph": "0.17.1",
     "@modernrelay/orbit-core": "workspace:*"
   },
   "devDependencies": {

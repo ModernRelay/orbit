@@ -197,8 +197,8 @@ importers:
   apps/demo:
     dependencies:
       '@modernrelay/omnigraph':
-        specifier: 0.14.0
-        version: 0.14.0
+        specifier: 0.17.1
+        version: 0.17.1
       '@modernrelay/orbit-core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -380,8 +380,8 @@ importers:
   packages/omnigraph:
     dependencies:
       '@modernrelay/omnigraph':
-        specifier: 0.14.0
-        version: 0.14.0
+        specifier: 0.17.1
+        version: 0.17.1
       '@modernrelay/orbit-core':
         specifier: workspace:*
         version: link:../core
@@ -973,8 +973,8 @@ packages:
       '@types/react': '>=16'
       react: '>=16'
 
-  '@modernrelay/omnigraph@0.14.0':
-    resolution: {integrity: sha512-IkRUBcnWIv3ZO7ugELl42tEN+wgD4wzYb0xMbZCDTey/0WgkOQUz+58oCseW2qD511r8Qx+0Th52AhLuPG4Now==}
+  '@modernrelay/omnigraph@0.17.1':
+    resolution: {integrity: sha512-7gVBZx8w+OBoKmEvB01sybPG9aCBXSDbSZVs0HoCXyPnbwXAFpTEvu/+QEhW5b+TZa8xIKqEQhx2rtwk3wSIcw==}
     engines: {node: '>=22'}
 
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':
@@ -3891,7 +3891,7 @@ snapshots:
       '@types/react': 19.3.0
       react: 19.3.1
 
-  '@modernrelay/omnigraph@0.14.0': {}
+  '@modernrelay/omnigraph@0.17.1': {}
 
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':
     optional: true
