@@ -30,6 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -41,11 +43,20 @@ jobs:
         with:
           registry-url: https://registry.npmjs.org
       - name: Version PR or publish
+        id: changesets
         uses: changesets/action@v2
         with:
           version-script: pnpm run version
           publish-script: pnpm run release
-          create-github-releases: true
+          create-github-releases: false
+          push-git-tags: false
           github-token: ${{ secrets.GITHUB_TOKEN }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Create the Orbit GitHub release
+        if: steps.changesets.outputs.has-changesets == 'false'
+        run: bash scripts/publish-github-release.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+          PUBLISHED: ${{ steps.changesets.outputs.published }}
