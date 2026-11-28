@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "pnpm -r --filter \"./packages/*\" run build",
-    "test": "pnpm -r run test && node --test scripts/orbit-release-notes.test.mjs",
+    "test": "pnpm -r run test && node --test scripts/orbit-release-notes.test.mjs scripts/mirror-github-packages.test.mjs",
     "typecheck": "pnpm -r run typecheck",
     "lint": "eslint .",
     "boundaries": "node scripts/check-boundaries.mjs",

@@ -28,6 +28,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      has-changesets: ${{ steps.changesets.outputs.has-changesets }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -60,3 +62,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE_SHA: ${{ github.event.before }}
           PUBLISHED: ${{ steps.changesets.outputs.published }}
+
+  github-packages:
+    needs: release
+    if: needs.release.outputs.has-changesets == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: '@modernrelay'
+          package-manager-cache: false
+      - name: Mirror the published npm tarballs to GitHub Packages
+        run: node scripts/mirror-github-packages.mjs
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
