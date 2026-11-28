@@ -4,19 +4,29 @@ Cosmos engine adapter for Orbit.
 
 ## Tested engine range
 
-This adapter is developed and probed against exactly **`@cosmos.gl/graph@3.5.1`**
+This adapter is developed and probed against exactly **`@cosmos.gl/graph@3.6.1`**
 (exact pin, no range). In the repository, `pnpm cosmos:pin-check` verifies that
 the adapter and `apps/spike` declare the same exact version. Any pin bump must
 update both manifests, pass that check and `pnpm probe:node`, then be exercised
 locally with the headful `pnpm probe` suite on a real GPU before the new version
-is considered supported. The 3.4.0 → 3.5.0 bump passed all three Node probes
+is considered supported. The 3.5.1 → 3.6.1 bump passed all three Node probes
+and all eleven headful probe tests on 2026-11-28. The 3.4.0 → 3.5.0 bump
+passed all three Node probes
 and all ten headful GPU probe tests on 2026-10-07. The earlier 3.3.0 → 3.4.0
 bump introduced upstream on-demand rendering and made the quiescence probe pass.
 
-Node.js **22 or newer** is required. Cosmos 3.5 declares its four Luma 9.3
+Node.js **22 or newer** is required. Cosmos 3.6.1 declares its four Luma 9.3
 packages as peers; the adapter supplies `@luma.gl/core`, `@luma.gl/engine`,
 `@luma.gl/shadertools` and `@luma.gl/webgl` as dependencies in that compatible
-minor line.
+minor line. Luma 9.4 is outside those peer ranges; all four packages stay on
+the latest compatible 9.3.6 release.
+
+Cosmos 3.6 removes the simulation's `spaceSize` boundary: positions may now
+extend beyond that square, and `fitView` frames the live points. The legacy
+option still determines the origin and Orbit's seed ring; non-default values
+produce an upstream deprecation warning. Repulsion sampling adapts to the
+layout and collision no longer fades with alpha by default, so force layouts
+can settle differently. See the [upstream 3.6 release notes](https://github.com/cosmosgl/graph/releases/tag/v3.6.0).
 
 ## Capability profile
 
@@ -29,8 +39,8 @@ Node-verifiable facts (measured by `pnpm probe:node`, re-checked in CI):
 | `idleFrames` | `'stops'` | cosmos ≥3.4 on-demand rendering idle-stops the engine loop, and the adapter's gated activity clock stops with it — measured 0 idle frames and 0 rAF registrations per 750 ms at rest by the quiescence probe below. |
 | `node-import-safe` | `true` | `await import('@cosmos.gl/graph')` succeeds in plain Node (module scope guards `typeof window`), so SSR and test imports never crash. |
 
-GPU-probed capabilities (re-measured 2026-10-07 on Cosmos 3.5.0, Apple M5 Pro,
-ANGLE Metal, headful Chromium 149). These are semantic checks; the single-run
+GPU-probed capabilities (re-measured 2026-11-28 on Cosmos 3.6.1, Apple M5 Pro,
+ANGLE Metal, headful Chromium 159.0.8154.6). These are semantic checks; the single-run
 readback timings are diagnostic, not a qualified performance comparison:
 
 | Capability | Result | Finding |
@@ -41,7 +51,8 @@ readback timings are diagnostic, not a qualified performance comparison:
 | `nan-tombstones` | ✅ pass | NaN'd points escape hit-testing, incident links vanish, `fitView` ignores tombstoned slots. |
 | `native-pinning` | ✅ pass | `setPinnedPoints` excludes points from force integration; `[]`/repeat calls are idempotent. |
 | `tracked-positions` | ✅ semantics; ⚠️ timing diagnostic | Packing order and last-call-replaces semantics pass. The diagnostic run exceeded the probe's synchronous readback budget; no new performance claim is made without repeated, variance-qualified runs. Orbit now uses the asynchronous full-position snapshot API for its bounded shared overlay cache; this does not change the synchronous tracked-map probe result. |
-| `position-snapshots` | ✅ pass | Flat `Float32Array` reads preserve NaN tombstones and remain independent across caller mutations, subsequent reads and roster replacement. |
+| `position-snapshots` | ✅ pass | Synchronous and asynchronous `Float32Array` reads preserve NaN tombstones and remain independent across caller mutations, subsequent reads and roster replacement. |
+| `region-selection` | ✅ pass | A center-mode polygon excludes a node whose footprint alone overlaps; rectangle culling includes it both before and after restoring `touch` mode. |
 | `quiescence` | ✅ pass | On-demand rendering: 0 idle frames AND 0 rAF registrations per 750 ms at rest. Picking remains live at rest, drag release renders its final frame, and a `render()` + same-tick capture reads valid pixels (the stale-wake micro-cases). |
 | `context-loss` | ⚠️ fail (by design) | `lost`/`restored` events surface, but no combination of buffer/config replay revives rendering after `restoreContext()` — only a full `Graph` destroy + re-create recovers. This validates the adapter's recreate-on-restore protocol: `CosmosEngine` rebuilds the Graph in the same container and the core replays the scene. |
 
@@ -49,7 +60,7 @@ readback timings are diagnostic, not a qualified performance comparison:
 
 The `fitView({ maxZoom })` clamp uses the same position snapshot as native
 Cosmos fitting: destination positions during a position transition, live GPU
-positions otherwise. This uses the exact-pin 3.5.1 runtime helper
+positions otherwise. This uses the exact-pin 3.6.1 runtime helper
 `getFitViewPositions` (private in its TypeScript declaration), with shrinking
 and expanding transitions covered by the demo's real-engine regression suite.
 
@@ -59,6 +70,13 @@ Coordinate-space facts verified against the exact-pin dist (see the
 - `pointsInPolygon(screenPolygon)` — cosmos' `findPointsInPolygon` takes
   **screen** coordinates (0 to canvas width/height per its d.ts), so the
   host's screen polygon passes through without conversion.
+  Orbit preserves center-based polygon selection by temporarily selecting
+  Cosmos' `center` mode for that synchronous query, then restoring its prior
+  mode, including on failure. Rectangle queries used for label culling keep
+  footprint overlap and never change config. An explicit
+  `initialConfig.pointSelectionMode` applies to both query shapes. Cosmos 3.6
+  uses actual circle/square footprints in `touch` mode, so a rectangle corner
+  that intersects only a circle's bounding box no longer includes that point.
 - `onDragEnd(index, x, y)` reports **space** coordinates: cosmos' drag shader
   pins the dragged point to the mouse's space position every frame, so
   `screenToSpacePosition([event.x, event.y])` at drag end is the point's exact
@@ -69,7 +87,7 @@ Coordinate-space facts verified against the exact-pin dist (see the
 - `setPinnedIndices` maps to `setPinnedPoints` (full-set replace; `null`/`[]`
   unpin all). Re-applying pins after context-loss recovery is core-owned.
 
-`getPositions()` uses Cosmos 3.5's `getPointPositionsArray()` without an
+`getPositions()` uses Cosmos' `getPointPositionsArray()` without an
 output buffer, which returns a fresh `Float32Array` snapshot. This removes
 the intermediate boxed `number[]` and conversion back to `Float32Array`.
 Callers may overlay pinned coordinates without changing subsequent reads;
@@ -77,7 +95,7 @@ later reads and roster updates leave earlier snapshots intact, and NaN
 tombstones remain NaN. The `position-snapshots` GPU probe checks that ownership
 contract against the real engine. Event-time reads remain synchronous.
 
-`getPositionsAsync()` uses Cosmos 3.5.1's `getPointPositionsAsync()` without
+`getPositionsAsync()` uses Cosmos 3.6.1's `getPointPositionsAsync()` without
 an output buffer and discards copies from a retired Graph or lost context.
 Core shares these snapshots between labels and the minimap. Scenes of at most
 10,000 nodes use async copies at most 10 Hz with labels enabled (2 Hz for an
@@ -95,7 +113,8 @@ not a measured frame-rate improvement; full readback still transfers O(n)
 positions and the CPU minimap raster remains O(n).
 
 The [2026-10-24 L-tier comparison](./benchmarks/position-cache-2026-10-24.json)
-records three headful runs per variant on Apple M5 Pro / Chromium 156. The
+records Cosmos 3.5.1 with three headful runs per variant on Apple M5 Pro /
+Chromium 156; it is historical evidence, not a 3.6.1 performance claim. The
 final policy measured 42.11 ms frame p95 (1.0% CV), versus 41.81 ms on the
 previous commit; **both fail the existing 33 ms budget**. Async full-buffer
 reads at 10 Hz measured 56.56 ms, so that policy was rejected for large scenes.
@@ -107,18 +126,18 @@ The final run recorded zero idle rAF registrations in all three parked windows.
 | --- | --- | --- |
 | `onFrame` GATED activity clock | The adapter owns the single `requestAnimationFrame` loop, GATED to match cosmos ≥3.4's on-demand rendering: it free-runs only under a held run reason (sim hot, drag gesture, cosmos transition) and otherwise burns a one-shot tick budget that every visual write re-arms (commits, highlight/focus/pin setters, camera moves, hover; animated camera moves self-sustain via per-step `onZoom` bursts). Every reason release grants ONE trailing tick (the final GPU write lands after the current draw pass). Stopped on context loss/`destroy()`, re-armed on recovery; the callback is skipped while `document.hidden`. **At rest: zero rAF registrations** (`idleFrames: 'stops'`). | **Documented degradation:** cosmos still exposes no draw/render-phase hook (`postDrawFrames: false`), so this is an *activity* clock, not a post-draw hook — DOM overlays may lag the canvas by one frame. Reported once at mount via `engine:overlay-activity-clock`; `showFPSMonitor` via the config escape hatch keeps cosmos rendering and is diagnosed once (`engine:fps-monitor-defeats-quiescence`). |
 | `onContextMenu` | cosmos' unified `onContextMenu(index \| undefined, pos, event)` config callback → host `onContextMenu(index \| null, [containerX, containerY])` (container-relative CSS px from the event's `clientX/Y`). Covers desktop right-click and touch long-press (cosmos synthesizes the latter). The native event is `preventDefault`-ed only when the host registered `onContextMenu` (Orbit's core always does — it owns the typed `contextMenu` event). | Only the unified callback is wired: the per-target `onPointContextMenu`/`onLinkContextMenu`/`onBackgroundContextMenu` callbacks fire *additionally* for the same gesture and would double-report. A context menu over a link arrives with `index === undefined` and is reported as background. |
-| `pointsInRect(screenRect)` | `[x0, y0, x1, y1]` → cosmos `findPointsInRect([[left, top], [right, bottom]])` (corners normalized to min/max so any opposite-corner pair works). Lifecycle-guarded: `[]` pre-mount / while lost / after destroy. | Same **screen** coordinate space as `findPointsInPolygon` (0 to canvas width/height per the exact-pin d.ts; the dist flips Y assuming ordered corners) — no conversion. |
+| `pointsInRect(screenRect)` | `[x0, y0, x1, y1]` → cosmos `findPointsInRect([[left, top], [right, bottom]])` (corners normalized to min/max so any opposite-corner pair works). Lifecycle-guarded: `[]` pre-mount / while lost / after destroy. | Same **screen** coordinate space as `findPointsInPolygon` (0 to canvas width/height per the exact-pin d.ts; Cosmos also normalizes reversed corners) — no conversion. |
 | `captureScreenshot()` | Resolves a PNG `Blob` of the current frame, or `null` when unsupported, not ready, lost, or on any capture failure. | The same-tick capture method (`apps/spike/src/instrument.ts`): cosmos renders with a non-preserved drawing buffer, so the WebGL canvas is only readable via a synchronous `drawImage` onto an offscreen 2D canvas inside the same rAF tick. Under on-demand rendering an idle scene draws nothing (blank buffer), so the adapter first calls `graph.render()` — a visual mutator that schedules the frame the capture rAF then samples. |
 
 ## Styling channels
 
-Facts verified against the exact-pin 3.5.0 dist typings (`config.d.ts` / `index.d.ts`):
+Facts verified against the exact-pin 3.6.1 dist typings (`config.d.ts` / `index.d.ts`):
 
 | Capability | Value | Mechanism / basis |
 | --- | --- | --- |
 | `edgeArrows` | `true` | Commit `config.linkArrows` maps to cosmos' `linkDefaultArrows` config key (config.d.ts, default `false`) via `setConfigPartial` — instanced arrowheads toggle atomically within the commit's single `render()`. No per-link `setLinkArrows(boolean[])` buffer is used (Orbit's toggle is scene-wide). |
-| `pointImages` | `true` | cosmos 3.5.1 exposes `setImageData(ImageData[])` + `setPointImageIndices(Float32Array)` (index.d.ts). The adapter maintains a slot→`ImageData` mirror of the atlas: commit upserts transcode each `ImageBitmap` through an offscreen 2D canvas (`drawImage` + `getImageData`), `removeSlots` blanks entries with a 1×1 transparent `ImageData` (slot indices stay stable), and any atlas change re-uploads the FULL array (cosmos has no partial image update — consistent with `rangeUpdates: []`). The mirror is CPU-side, so it survives context loss; post-restore atlas commits re-upload everything to the fresh graph. **Degradation:** where no 2D context exists (jsdom without the canvas package), the image channel no-ops — never throws — and reports the `engine:image-channel-unavailable` warning diagnostic exactly once. |
-| `renderLinks` toggle | config-only | cosmos 3.5.1 has a first-class `renderLinks: boolean` config key (config.d.ts, default `true`), so commit `config.renderLinks` is a pure `setConfigPartial` toggle — **zero buffer setters**, no `linkOpacity` workaround, no link-buffer rebuild. |
+| `pointImages` | `true` | cosmos 3.6.1 exposes `setImageData(ImageData[])` + `setPointImageIndices(Float32Array)` (index.d.ts). The adapter maintains a slot→`ImageData` mirror of the atlas: commit upserts transcode each `ImageBitmap` through an offscreen 2D canvas (`drawImage` + `getImageData`), `removeSlots` blanks entries with a 1×1 transparent `ImageData` (slot indices stay stable), and any atlas change re-uploads the FULL array (cosmos has no partial image update — consistent with `rangeUpdates: []`). The mirror is CPU-side, so it survives context loss; post-restore atlas commits re-upload everything to the fresh graph. **Degradation:** where no 2D context exists (jsdom without its optional canvas backend), the image channel no-ops — never throws — and reports the `engine:image-channel-unavailable` warning diagnostic exactly once. |
+| `renderLinks` toggle | config-only | cosmos 3.6.1 has a first-class `renderLinks: boolean` config key (config.d.ts, default `true`), so commit `config.renderLinks` is a pure `setConfigPartial` toggle — **zero buffer setters**, no `linkOpacity` workaround, no link-buffer rebuild. |
 | Theme default colors | config-only | Commit `config.defaultPointColor`/`config.defaultLinkColor` map to cosmos' `pointDefaultColor`/`linkDefaultColor` config keys (CSS color strings accepted natively). |
 
 While pre-mount, context-lost, or terminally failed, resources fold into the
@@ -130,7 +149,7 @@ the same slot), and the latest `pointImageIndex` replaces wholesale.
 
 | Capability | Value | Mechanism / basis |
 | --- | --- | --- |
-| `clusterForce` | `true` | **Dist investigation (3.5.1, the exact pin):** `dist/index.d.ts` exposes `setPointClusters((number \| undefined)[])`, `setClusterPositions((number \| undefined)[])`, `setPointClusterStrength(Float32Array)` and `getClusterPositions()`; `dist/config.d.ts` exposes the `simulationCluster` coefficient (default `0.1`); `dist/modules/Clusters/index.d.ts` is the GPU module implementing it (centermass FBO + force application pass). The capability is therefore declared honestly, not faked. **Evidence class: Node-verifiable (dist typing scan), like `rangeUpdates`/`postDrawFrames` — the API surface is present and wired, but the visible force behavior still requires a headful probe (see the GPU evidence policy below).** |
+| `clusterForce` | `true` | **Dist investigation (3.6.1, the exact pin):** `dist/index.d.ts` exposes `setPointClusters((number \| undefined)[])`, `setClusterPositions((number \| undefined)[])`, `setPointClusterStrength(Float32Array)` and `getClusterPositions()`; `dist/config.d.ts` exposes the `simulationCluster` coefficient (default `0.1`); `dist/modules/Clusters/index.d.ts` is the GPU module implementing it (centermass FBO + force application pass). The capability is therefore declared honestly, not faked. **Evidence class: Node-verifiable (dist typing scan), like `rangeUpdates`/`postDrawFrames` — the API surface is present and wired, but the visible force behavior still requires a headful probe (see the GPU evidence policy below).** |
 
 Contract mapping applied inside the single atomic commit (staged after the
 roster, before the one `render()`):

@@ -219,7 +219,7 @@ describe('<GraphMinimap> viewport rectangle lane', () => {
     const first = rect.style.transform;
     // World center (5,5) → thumbnail center (jsdom hosts are zero-size, so
     // the rect degrades to the MIN_RECT_PX marker around the mapped center).
-    expect(first).toBe(`translate3d(${cx - 3}px, ${cy - 3}px, 0)`);
+    expect(first).toBe(`translate3d(${cx - 3}px, ${cy - 3}px, 0px)`);
 
     act(() => {
       engine.injectViewportChange({ x: 10, y: 0, zoom: 2 });

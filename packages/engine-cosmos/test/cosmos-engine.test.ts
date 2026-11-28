@@ -50,7 +50,7 @@ const h = vi.hoisted(() => {
         throw new Error('MockGraph: constructor failure');
       }
       this.div = div;
-      this.config = config ?? {};
+      this.config = { pointSelectionMode: 'touch', ...config };
       this.ready = MockGraph.nextReady ?? Promise.resolve();
       MockGraph.nextReady = null;
       if (div instanceof HTMLElement) {
@@ -578,6 +578,32 @@ describe('CosmosEngine', () => {
     expect(call.args[0]).toEqual([[0, 0], [10, 0], [10, 10]]);
     // …but never the caller's (readonly) array instance
     expect(call.args[0]).not.toBe(polygon);
+    expect(graph.calls.filter((c) => c.method === 'setConfigPartial')).toEqual([
+      { method: 'setConfigPartial', args: [{ pointSelectionMode: 'center' }] },
+      { method: 'setConfigPartial', args: [{ pointSelectionMode: 'touch' }] },
+    ]);
+  });
+
+  it('restores rectangle footprint selection even when a polygon query throws', async () => {
+    const { engine, graph } = await mounted();
+    vi.spyOn(graph, 'findPointsInPolygon').mockImplementation(() => {
+      throw new Error('readback failed');
+    });
+    expect(() => engine.pointsInPolygon([[0, 0], [10, 0], [10, 10]])).toThrow('readback failed');
+    expect(graph.calls.filter((c) => c.method === 'setConfigPartial')).toEqual([
+      { method: 'setConfigPartial', args: [{ pointSelectionMode: 'center' }] },
+      { method: 'setConfigPartial', args: [{ pointSelectionMode: 'touch' }] },
+    ]);
+    graph.calls.length = 0;
+    engine.pointsInRect([0, 0, 10, 10]);
+    expect(methodsOf(graph.calls)).toEqual(['findPointsInRect']);
+  });
+
+  it.each(['center', 'touch'])('honors an explicit %s selection mode without a config round-trip', async (pointSelectionMode) => {
+    const { engine, graph } = await mounted({ initialConfig: { pointSelectionMode } });
+    engine.pointsInPolygon([[0, 0], [10, 0], [10, 10]]);
+    engine.pointsInRect([0, 0, 10, 10]);
+    expect(methodsOf(graph.calls)).toEqual(['findPointsInPolygon', 'findPointsInRect']);
   });
 
   it('pointsInRect normalizes [x0,y0,x1,y1] to ordered [[left,top],[right,bottom]] SCREEN corners', async () => {
