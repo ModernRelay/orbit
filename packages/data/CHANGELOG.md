@@ -1,5 +1,11 @@
 # @modernrelay/orbit-data
 
+## 0.20.1
+
+### Patch Changes
+
+- @modernrelay/orbit-core@0.20.1
+
 ## 0.20.0
 
 ### Minor Changes
