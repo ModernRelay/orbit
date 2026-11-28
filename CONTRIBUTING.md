@@ -50,3 +50,7 @@ five packages release in lockstep. When the version PR merges, the release
 workflow publishes the packages to npm and creates one GitHub release tagged
 `v<version>`. Its notes combine the package changelogs and link to each
 published npm version.
+The same workflow mirrors those npm tarballs to GitHub Packages. On the
+first publish of a new package, set its GitHub package visibility to Public
+so readers can find it in the repository's Packages section. The install
+commands in the README use the public npm registry.
