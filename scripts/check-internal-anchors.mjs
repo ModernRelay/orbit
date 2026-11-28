@@ -129,7 +129,11 @@ for (const file of trackedFiles.sort()) {
   textFileCount += 1;
 
   for (const [index, line] of source.split(/\r?\n/u).entries()) {
-    const violation = findViolation(line);
+    // Random base64 in a lockfile integrity hash can look like a documentation reference.
+    const text = file === 'pnpm-lock.yaml'
+      ? line.replace(/\bintegrity: sha512-[A-Za-z0-9+/]+={0,2}/gu, '')
+      : line;
+    const violation = findViolation(text);
     if (violation !== undefined) {
       violations.push(
         `${file}:${index + 1}: ${violation[0]} (${JSON.stringify(violation[1])})`,

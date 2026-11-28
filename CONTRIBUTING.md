@@ -2,8 +2,8 @@
 
 ## Setup
 
-Use Node.js 22.18+, 24.11+, or 26+ for the current development tools, and
-pnpm 12.15.0 (pinned in `packageManager`). The published Cosmos and OmniGraph
+Use Node.js 22.22.2+, 24.15+, or 26+ for the current development tools, and
+pnpm 12.23.0 (pinned in `packageManager`). The published Cosmos and OmniGraph
 adapters require Node.js 22 or newer.
 
 ```bash

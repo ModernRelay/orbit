@@ -175,16 +175,17 @@ describe('<LabelLayer>', () => {
 
     const a = container.querySelector('[data-orbit-label="a"]') as HTMLElement;
     const b = container.querySelector('[data-orbit-label="b"]') as HTMLElement;
-    expect(a.style.transform).toBe('translate3d(5px, 6px, 0)');
-    expect(b.style.transform).toBe('translate3d(7px, 8px, 0)');
+    // CSSOM serializes the zero z length as 0px, matching Chromium.
+    expect(a.style.transform).toBe('translate3d(5px, 6px, 0px)');
+    expect(b.style.transform).toBe('translate3d(7px, 8px, 0px)');
 
     const commitsBefore = commits;
     act(() => {
       mock.emitPositions([placement('a', 'Alpha', 50, 60), placement('b', 'Beta', 70, 80)]);
     });
     // Fresh transforms, zero committed renders.
-    expect(a.style.transform).toBe('translate3d(50px, 60px, 0)');
-    expect(b.style.transform).toBe('translate3d(70px, 80px, 0)');
+    expect(a.style.transform).toBe('translate3d(50px, 60px, 0px)');
+    expect(b.style.transform).toBe('translate3d(70px, 80px, 0px)');
     expect(commits).toBe(commitsBefore);
 
     // A candidate SET change DOES re-render (content changes).
@@ -410,7 +411,7 @@ describe('<LabelLayer>', () => {
       </GraphProvider>,
     );
     const el = container.querySelector('[data-orbit-label="a"]') as HTMLElement;
-    expect(el.style.transform).toBe('translate3d(5px, 6px, 0)');
+    expect(el.style.transform).toBe('translate3d(5px, 6px, 0px)');
     const custom = el.querySelector('[data-testid="custom"]');
     expect(custom).not.toBeNull();
     expect(custom!.tagName).toBe('EM');
@@ -472,8 +473,8 @@ describe('<LabelLayer> cluster placements', () => {
     const node = container.querySelector('[data-orbit-label="red"]') as HTMLElement;
     expect(cluster).not.toBeNull();
     expect(node).not.toBeNull();
-    expect(cluster.style.transform).toBe('translate3d(1px, 2px, 0)');
-    expect(node.style.transform).toBe('translate3d(3px, 4px, 0)');
+    expect(cluster.style.transform).toBe('translate3d(1px, 2px, 0px)');
+    expect(node.style.transform).toBe('translate3d(3px, 4px, 0px)');
   });
 
   it('keeps text-node-only rendering for cluster keys', () => {
@@ -506,8 +507,8 @@ describe('<LabelLayer> cluster placements', () => {
     });
     const cluster = container.querySelector('[data-orbit-cluster-label="red"]') as HTMLElement;
     const node = container.querySelector('[data-orbit-label="a"]') as HTMLElement;
-    expect(cluster.style.transform).toBe('translate3d(11px, 22px, 0)');
-    expect(node.style.transform).toBe('translate3d(3px, 4px, 0)');
+    expect(cluster.style.transform).toBe('translate3d(11px, 22px, 0px)');
+    expect(node.style.transform).toBe('translate3d(3px, 4px, 0px)');
   });
 
   it('a cluster-label click resolves to member node ids via selectCluster', () => {

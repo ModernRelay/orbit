@@ -1,4 +1,4 @@
-/** The adapter relies on Cosmos 3.5's flat readback being an owned snapshot. */
+/** The adapter relies on flat synchronous and asynchronous reads owning their snapshots. */
 import { test, expect } from '@playwright/test';
 import { openWorkbench } from './util';
 import { recordProbe } from './record';
@@ -16,9 +16,12 @@ test('position-snapshots: flat readbacks stay owned across reads and roster upda
     g.render(0, 0);
     await s.sampleNextFrame([]);
     const first = g.getPointPositionsArray();
+    const asyncFirst = await g.getPointPositionsAsync();
     const same = (a: Float32Array, b: Float32Array): boolean =>
       a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
     const initialOk = first instanceof Float32Array && same(first, initial);
+    const asyncSnapshotOk = asyncFirst instanceof Float32Array && same(asyncFirst, initial) &&
+      asyncFirst.buffer !== first.buffer;
 
     // Mirror the core's pinned-coordinate overlay on a caller-owned snapshot.
     first[0] = 999;
@@ -32,19 +35,19 @@ test('position-snapshots: flat readbacks stay owned across reads and roster upda
     await s.sampleNextFrame([]);
     const current = g.getPointPositionsArray();
     const replacementOk = same(current, replacement);
-    const oldSnapshotsStable = same(first, firstExpected) && same(second, initial);
-    return { initialOk, independentReads, replacementOk, oldSnapshotsStable };
+    const oldSnapshotsStable = same(first, firstExpected) && same(second, initial) && same(asyncFirst, initial);
+    return { initialOk, asyncSnapshotOk, independentReads, replacementOk, oldSnapshotsStable };
   });
 
   recordProbe({
     capability: 'position-snapshots',
-    expected: 'getPointPositionsArray() returns owned Float32 snapshots, preserves NaN tombstones, ' +
+    expected: 'Synchronous and asynchronous position reads return owned Float32 snapshots, preserve NaN tombstones, ' +
       'and keeps earlier snapshots unchanged across caller mutations, later reads and roster replacement.',
     observed: result,
     pass: Object.values(result).every(Boolean),
     notes: 'No reusable out array is passed; Orbit callers may mutate their snapshot to overlay pinned coordinates.',
   });
   expect(result).toEqual({
-    initialOk: true, independentReads: true, replacementOk: true, oldSnapshotsStable: true,
+    initialOk: true, asyncSnapshotOk: true, independentReads: true, replacementOk: true, oldSnapshotsStable: true,
   });
 });

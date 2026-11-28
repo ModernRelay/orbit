@@ -102,7 +102,7 @@ import { RestoreDeadline } from './restoreDeadline';
 type ViewportState = NonNullable<ReturnType<GraphEngine['getViewport']>>;
 
 /**
- * Structural view of cosmos' `graph.store` — private in the 3.5.0 d.ts but a
+ * Structural view of cosmos' `graph.store` — private in the 3.6.1 d.ts but a
  * stable runtime field. `draggingPointIndex` is assigned right before cosmos
  * invokes `onDragStart` (verified in the dist), making it the authoritative
  * dragged-point source; `hoveredPoint` mirrors the public onPointMouseOver
@@ -114,7 +114,7 @@ interface CosmosStoreLike {
 }
 
 /**
- * Exact-pin 3.5.0 camera seam: private in the d.ts, but the runtime helper
+ * Exact-pin 3.6.1 camera seam: private in the d.ts, but the runtime helper
  * used by native fitView. It reads transition destinations while positions
  * animate and live GPU positions otherwise. Using the same helper keeps
  * the clamp decision and native fallback on the same coordinate snapshot.
@@ -138,7 +138,11 @@ function clickModifiers(event: unknown): { metaKey: boolean; shiftKey: boolean }
 }
 
 export interface CosmosEngineOptions {
-  /** Simulation space size passed to cosmos (cosmos default: 4096). */
+  /**
+   * Legacy origin/seed scale passed to cosmos (default: 4096).
+   * Cosmos 3.6 no longer bounds positions by this square; a non-default
+   * value logs an upstream deprecation warning.
+   */
   spaceSize?: number;
   /** Ring radius for seeding unknown (NaN) positions. Default: spaceSize/4. */
   seedRadius?: number;
@@ -544,18 +548,31 @@ export class CosmosEngine implements GraphEngine {
     const graph = this.activeGraph;
     if (!graph) return [];
     // cosmos' findPointsInPolygon already expects SCREEN coordinates (0 to
-    // canvas width/height per the 3.3.0 d.ts) — no conversion; copy the pairs
+    // canvas width/height per the 3.6.1 d.ts) — no conversion; copy the pairs
     // only to satisfy cosmos' mutable-signature and shield the caller's input.
-    return graph.findPointsInPolygon(screenPolygon.map(([x, y]): [number, number] => [x, y]));
+    // Before Cosmos 3.6, polygon selection tested centers while rectangle
+    // culling included overlapping point footprints. Preserve both defaults:
+    // scope the new center mode to this synchronous selection query, then
+    // restore it so label culling never changes config or wakes an idle loop.
+    // An explicit escape-hatch mode applies to both query shapes.
+    const previousMode = graph.config.pointSelectionMode;
+    const preserveCenters = this.options.initialConfig?.['pointSelectionMode'] === undefined &&
+      previousMode !== 'center';
+    if (preserveCenters) graph.setConfigPartial({ pointSelectionMode: 'center' });
+    try {
+      return graph.findPointsInPolygon(screenPolygon.map(([x, y]): [number, number] => [x, y]));
+    } finally {
+      if (preserveCenters) graph.setConfigPartial({ pointSelectionMode: previousMode });
+    }
   }
 
   pointsInRect(screenRect: readonly [number, number, number, number]): number[] {
     const graph = this.activeGraph;
     if (!graph) return [];
     // cosmos' findPointsInRect expects SCREEN coordinates (0 to canvas
-    // width/height — the same space as findPointsInPolygon per the 3.3.0
-    // d.ts) as ordered corners [[left, top], [right, bottom]] (the dist flips
-    // Y assuming that ordering) — normalize so any opposite-corner pair works.
+    // width/height — the same space as findPointsInPolygon per the 3.6.1
+    // d.ts). Keep normalization at the adapter boundary even though Cosmos
+    // now also accepts either corner ordering.
     const [x0, y0, x1, y1] = screenRect;
     return graph.findPointsInRect([
       [Math.min(x0, x1), Math.min(y0, y1)],

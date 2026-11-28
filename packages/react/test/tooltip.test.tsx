@@ -114,7 +114,7 @@ describe('<GraphTooltip> delay & visibility', () => {
     expect(el).not.toBeNull();
     expect(el!.getAttribute('role')).toBe('tooltip');
     // Cursor-anchored fallback: client px + the 12px offset (zero-rect host).
-    expect(el!.style.transform).toBe('translate3d(52px, 37px, 0)');
+    expect(el!.style.transform).toBe('translate3d(52px, 37px, 0px)');
 
     act(() => {
       engine.injectPointHover(null); // unhover hides IMMEDIATELY (no delay)
@@ -182,11 +182,11 @@ describe('<GraphTooltip> delay & visibility', () => {
     act(() => {
       movePointer(100, 60);
     });
-    expect(card(view)!.style.transform).toBe('translate3d(112px, 72px, 0)');
+    expect(card(view)!.style.transform).toBe('translate3d(112px, 72px, 0px)');
     act(() => {
       movePointer(10, 20);
     });
-    expect(card(view)!.style.transform).toBe('translate3d(22px, 32px, 0)');
+    expect(card(view)!.style.transform).toBe('translate3d(22px, 32px, 0px)');
   });
 
   it('prefers the label position lane when the hovered id is tracked', async () => {
@@ -213,7 +213,7 @@ describe('<GraphTooltip> delay & visibility', () => {
     const el = card(view)!;
     // Node a sits at the FakeEngine seed grid origin (0, 0) → label lane
     // transform, not the 512px cursor transform.
-    expect(el.style.transform).toBe('translate3d(0px, 0px, 0)');
+    expect(el.style.transform).toBe('translate3d(0px, 0px, 0px)');
   });
 });
 
