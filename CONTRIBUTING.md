@@ -46,4 +46,7 @@ Remove the root compatibility compiler when both tools support TypeScript 7.
 
 Versioning is [changesets](https://github.com/changesets/changesets)-based —
 add a changeset with your PR when a package's public behavior changes. All
-five packages release in lockstep.
+five packages release in lockstep. When the version PR merges, the release
+workflow publishes the packages to npm and creates one GitHub release tagged
+`v<version>`. Its notes combine the package changelogs and link to each
+published npm version.
